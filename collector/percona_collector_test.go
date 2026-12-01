@@ -280,6 +280,7 @@ func TestPerconaCollectorsReplaceUpstreams(t *testing.T) {
 	for name, want := range map[string]Collector{
 		"long_running_transactions": &PerconaPGLongRunningTransactionsCollector{},
 		"stat_wal_receiver":         &PerconaPGStatWalReceiverCollector{},
+		"stat_statements":           &PerconaPGStatStatementsCollector{},
 	} {
 		c, err := factories[name].create(collectorConfig{logger: promslog.NewNopLogger()})
 		require.NoError(t, err, name)

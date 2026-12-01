@@ -93,8 +93,8 @@ hooks, so that merging upstream stays cheap.
 - Behaviour upstream changed in code the fork already had stays the fork's:
   `execute` passes on what a failing collector sent, the legacy exporter keeps
   rows read before an error and logs as it did, `SIGHUP` stops the exporter
-  (`notifyReloadSignals`), and `long_running_transactions` and
-  `stat_wal_receiver` are `percona_*` collectors. The upstream tests that pin
+  (`notifyReloadSignals`), and `long_running_transactions`, `stat_statements`
+  and `stat_wal_receiver` are `percona_*` collectors. The upstream tests that pin
   upstream's behaviour there are skipped with a pointer to the fork's test.
 - CI is `.github/workflows/go.yml`; upstream's workflows are not used.
 - Merge upstream with a merge commit, never a squash, so that the next merge
