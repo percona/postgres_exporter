@@ -88,12 +88,6 @@ go_memstats_sys_bytes 2.0792328e+07
 # HELP go_threads Number of OS threads created.
 # TYPE go_threads gauge
 go_threads 9
-# HELP pg_database_size_bytes Disk space used by the database
-# TYPE pg_database_size_bytes gauge
-pg_database_size_bytes{collector="custom_query.mr",datname="pmm-managed",server="127.0.0.1:5432"} 8.835743e+06
-pg_database_size_bytes{collector="custom_query.mr",datname="postgres",server="127.0.0.1:5432"} 7.869087e+06
-pg_database_size_bytes{collector="custom_query.mr",datname="template0",server="127.0.0.1:5432"} 7.717379e+06
-pg_database_size_bytes{collector="custom_query.mr",datname="template1",server="127.0.0.1:5432"} 7.717379e+06
 # HELP pg_exporter_last_scrape_duration_seconds Duration of the last scrape of metrics from PostgresSQL.
 # TYPE pg_exporter_last_scrape_duration_seconds gauge
 pg_exporter_last_scrape_duration_seconds{collector="custom_query.hr"} 0.031032888
