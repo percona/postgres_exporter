@@ -263,7 +263,8 @@ func (s *exporterServer) newMetricsHandler(b *bootstrap.Bootstrap) (http.Handler
 		return nil, fmt.Errorf("invalid config: %w", err)
 	}
 
-	metricsHandler, err := newPerconaHandler(logger, validatedConfig, registry, b.DisableExporterMetrics)
+	// The handler builds its own registry on every scrape, so it still needs the flag that bootstrap now handles itself.
+	metricsHandler, err := newPerconaHandler(logger, validatedConfig, registry, b.DisableExporterMetrics) //nolint:staticcheck
 	if err != nil {
 		return nil, fmt.Errorf("failed to create metrics handler: %w", err)
 	}
