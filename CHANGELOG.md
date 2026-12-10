@@ -7,6 +7,7 @@
   * Add `pg_stat_io` collector with byte statistics and WAL I/O activity tracking
 * [ENHANCEMENT] Update CI tested PostgreSQL versions to include PostgreSQL 18
 * [BUGFIX] Read the renamed block I/O time columns of `pg_stat_statements` on PostgreSQL 17 and later in the `stat_statements` collector
+* [BUGFIX] Do not fail the `process_idle` collector when no server process is idle
 
 ## 0.15.0 / 2023-10-27
 

@@ -16,6 +16,7 @@ package collector
 import (
 	"context"
 	"database/sql"
+	"errors"
 
 	"github.com/go-kit/log"
 	"github.com/lib/pq"
@@ -93,6 +94,10 @@ func (PGProcessIdleCollector) Update(ctx context.Context, instance *instance, ch
 	var secondsBucket []int64
 
 	err := row.Scan(&state, &applicationName, &secondsSum, &secondsCount, pq.Array(&seconds), pq.Array(&secondsBucket))
+	if errors.Is(err, sql.ErrNoRows) {
+		// No server process is idle.
+		return nil
+	}
 	if err != nil {
 		return err
 	}
