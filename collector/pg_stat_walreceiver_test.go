@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/go-kit/log"
 	"github.com/prometheus/client_golang/prometheus"
 	dto "github.com/prometheus/client_model/go"
 	"github.com/smartystreets/goconvey/convey"
@@ -50,8 +51,8 @@ func TestPGStatWalReceiverCollectorWithFlushedLSN(t *testing.T) {
 		"slot_name",
 		"status",
 		"receive_start_lsn",
-		"receive_start_tli",
 		"flushed_lsn",
+		"receive_start_tli",
 		"received_tli",
 		"last_msg_send_time",
 		"last_msg_receipt_time",
@@ -65,8 +66,8 @@ func TestPGStatWalReceiverCollectorWithFlushedLSN(t *testing.T) {
 			"bar",
 			"stopping",
 			int64(1200668684563608),
-			1687321285,
 			int64(1200668684563609),
+			1687321285,
 			1687321280,
 			1687321275,
 			1687321276,
@@ -183,4 +184,77 @@ func TestPGStatWalReceiverCollectorWithNoFlushedLSN(t *testing.T) {
 		t.Errorf("there were unfulfilled exceptions: %s", err)
 	}
 
+}
+
+func TestPGStatWalReceiverCollectorWithoutRepmgrSlot(t *testing.T) {
+	for name, tc := range map[string]struct {
+		slotName      any
+		slotNameLabel string
+	}{
+		"other slot": {slotName: "replslot", slotNameLabel: "replslot"},
+		"no slot":    {slotName: nil, slotNameLabel: ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			db, mock, err := sqlmock.New()
+			if err != nil {
+				t.Fatalf("Error opening a stub db connection: %s", err)
+			}
+			defer db.Close()
+
+			inst := &instance{db: db}
+			mock.ExpectQuery(sanitizeQuery(pgStatWalColumnQuery)).WillReturnRows(sqlmock.NewRows([]string{"column_name"}).AddRow("flushed_lsn"))
+
+			columns := []string{
+				"upstream_host",
+				"slot_name",
+				"status",
+				"receive_start_lsn",
+				"flushed_lsn",
+				"receive_start_tli",
+				"received_tli",
+				"last_msg_send_time",
+				"last_msg_receipt_time",
+				"latest_end_lsn",
+				"latest_end_time",
+				"upstream_node",
+			}
+			rows := sqlmock.NewRows(columns).
+				AddRow("foo", tc.slotName, "streaming", int64(50331648), int64(67108960), 1, 1, 1687321275, 1687321276, int64(67108960), 1687321277, nil)
+			mock.ExpectQuery(sanitizeQuery(queryWithFlushedLSN)).WillReturnRows(rows)
+
+			ch := make(chan prometheus.Metric)
+			go func() {
+				defer close(ch)
+				c := PGStatWalReceiverCollector{log: log.NewNopLogger()}
+
+				if err := c.Update(context.Background(), inst, ch); err != nil {
+					t.Errorf("Error calling PgStatWalReceiverCollector.Update: %s", err)
+				}
+			}()
+
+			labels := labelMap{"upstream_host": "foo", "slot_name": tc.slotNameLabel, "status": "streaming"}
+			expected := []MetricResult{
+				{labels: labels, value: 50331648, metricType: dto.MetricType_COUNTER},
+				{labels: labels, value: 1, metricType: dto.MetricType_GAUGE},
+				{labels: labels, value: 67108960, metricType: dto.MetricType_COUNTER},
+				{labels: labels, value: 1, metricType: dto.MetricType_GAUGE},
+				{labels: labels, value: 1687321275, metricType: dto.MetricType_COUNTER},
+				{labels: labels, value: 1687321276, metricType: dto.MetricType_COUNTER},
+				{labels: labels, value: 67108960, metricType: dto.MetricType_COUNTER},
+				{labels: labels, value: 1687321277, metricType: dto.MetricType_COUNTER},
+			}
+			convey.Convey("Metrics comparison", t, func() {
+				for _, expect := range expected {
+					m, ok := <-ch
+					convey.So(ok, convey.ShouldBeTrue)
+					convey.So(expect, convey.ShouldResemble, readMetric(m))
+				}
+				_, ok := <-ch
+				convey.So(ok, convey.ShouldBeFalse)
+			})
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Errorf("there were unfulfilled exceptions: %s", err)
+			}
+		})
+	}
 }
