@@ -16,6 +16,8 @@ package collector
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"fmt"
 
 	"github.com/blang/semver/v4"
 	"github.com/go-kit/log"
@@ -71,6 +73,8 @@ var (
 		prometheus.Labels{},
 	)
 
+	pgStatStatementsExtVersionQuery = `SELECT extversion FROM pg_extension WHERE extname = 'pg_stat_statements'`
+
 	pgStatStatementsQuery = `SELECT
 		pg_get_userbyid(userid) as user,
 		pg_database.datname,
@@ -113,7 +117,7 @@ var (
 	ORDER BY seconds_total DESC
 	LIMIT 100;`
 
-	pgStatStatementsPG17Query = `SELECT
+	pgStatStatementsSharedBlkTimeQuery = `SELECT
 		pg_get_userbyid(userid) as user,
 		pg_database.datname,
 		pg_stat_statements.queryid,
@@ -136,17 +140,32 @@ var (
 )
 
 func (PGStatStatementsCollector) Update(ctx context.Context, instance *instance, ch chan<- prometheus.Metric) error {
+	db := instance.getDB()
+
+	var extVersion string
+	err := db.QueryRowContext(ctx, pgStatStatementsExtVersionQuery).Scan(&extVersion)
+	if errors.Is(err, sql.ErrNoRows) {
+		return errors.New("pg_stat_statements extension is not installed")
+	}
+	if err != nil {
+		return fmt.Errorf("error querying pg_stat_statements extension version: %w", err)
+	}
+	version, err := semver.ParseTolerant(extVersion)
+	if err != nil {
+		return fmt.Errorf("error parsing pg_stat_statements extension version %s: %w", extVersion, err)
+	}
+
+	// The columns follow the extension version, which stays behind the server after a major upgrade until ALTER EXTENSION UPDATE.
 	var query string
 	switch {
-	case instance.version.GE(semver.MustParse("17.0.0")):
-		query = pgStatStatementsPG17Query
-	case instance.version.GE(semver.MustParse("13.0.0")):
+	case version.GE(semver.MustParse("1.11.0")):
+		query = pgStatStatementsSharedBlkTimeQuery
+	case version.GE(semver.MustParse("1.8.0")):
 		query = pgStatStatementsNewQuery
 	default:
 		query = pgStatStatementsQuery
 	}
 
-	db := instance.getDB()
 	rows, err := db.QueryContext(ctx, query)
 
 	if err != nil {
