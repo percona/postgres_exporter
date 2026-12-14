@@ -16,6 +16,7 @@ package collector
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -120,6 +121,8 @@ const (
 	pgStatStatementExcludeDatabases = `AND pg_database.datname NOT IN (%s) `
 	pgStatStatementExcludeUsers     = `AND pg_get_userbyid(userid) NOT IN (%s) `
 
+	pgStatStatementsExtVersionQuery = `SELECT extversion FROM pg_extension WHERE extname = 'pg_stat_statements'`
+
 	pgStatStatementsQuery = `SELECT
 		pg_get_userbyid(userid) as user,
 		pg_database.datname,
@@ -191,6 +194,21 @@ const (
 )
 
 func (c PGStatStatementsCollector) Update(ctx context.Context, instance *instance, ch chan<- prometheus.Metric) error {
+	db := instance.getDB()
+
+	var extVersion string
+	err := db.QueryRowContext(ctx, pgStatStatementsExtVersionQuery).Scan(&extVersion)
+	if errors.Is(err, sql.ErrNoRows) {
+		return errors.New("pg_stat_statements extension is not installed")
+	}
+	if err != nil {
+		return fmt.Errorf("error querying pg_stat_statements extension version: %w", err)
+	}
+	version, err := semver.ParseTolerant(extVersion)
+	if err != nil {
+		return fmt.Errorf("error parsing pg_stat_statements extension version %s: %w", extVersion, err)
+	}
+
 	querySelect := ""
 	if c.includeQueryStatement {
 		querySelect = fmt.Sprintf(pgStatStatementQuerySelect, c.statementLength)
@@ -202,17 +220,17 @@ func (c PGStatStatementsCollector) Update(ctx context.Context, instance *instanc
 		statementLimit = fmt.Sprintf("%d", c.statementLimit)
 	}
 
+	// The columns follow the extension version, which stays behind the server after a major upgrade until ALTER EXTENSION UPDATE.
 	var query string
 	switch {
-	case instance.version.GE(semver.MustParse("17.0.0")):
+	case version.GE(semver.MustParse("1.11.0")):
 		query = fmt.Sprintf(pgStatStatementsQuery_PG17, querySelect, c.includeQueryStatement, databaseFilter, userFilter, statementLimit)
-	case instance.version.GE(semver.MustParse("13.0.0")):
+	case version.GE(semver.MustParse("1.8.0")):
 		query = fmt.Sprintf(pgStatStatementsQuery_PG13, querySelect, c.includeQueryStatement, databaseFilter, userFilter, statementLimit)
 	default:
 		query = fmt.Sprintf(pgStatStatementsQuery, querySelect, databaseFilter, userFilter, statementLimit)
 	}
 
-	db := instance.getDB()
 	rows, err := db.QueryContext(ctx, query)
 
 	presentQueryIds := make(map[string]struct{})

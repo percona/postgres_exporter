@@ -14,6 +14,7 @@ package collector
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 
@@ -31,11 +32,12 @@ func TestPGStatStatementsCollector(t *testing.T) {
 	}
 	defer db.Close()
 
-	inst := &instance{db: db, version: semver.MustParse("12.0.0")}
+	inst := &instance{db: db}
 
 	columns := []string{"user", "datname", "queryid", "calls_total", "seconds_total", "rows_total", "block_read_seconds_total", "block_write_seconds_total"}
 	rows := sqlmock.NewRows(columns).
 		AddRow("postgres", "postgres", 1500, 5, 0.4, 100, 0.1, 0.2)
+	mock.ExpectQuery(sanitizeQuery(pgStatStatementsExtVersionQuery)).WillReturnRows(sqlmock.NewRows([]string{"extversion"}).AddRow("1.7"))
 	mock.ExpectQuery(sanitizeQuery(fmt.Sprintf(pgStatStatementsQuery, "", "", "", defaultStatementLimit))).WillReturnRows(rows)
 
 	ch := make(chan prometheus.Metric)
@@ -79,6 +81,7 @@ func TestPGStatStatementsCollectorWithStatement(t *testing.T) {
 	columns := []string{"user", "datname", "queryid", "LEFT(pg_stat_statements.query, 100) as query", "calls_total", "seconds_total", "rows_total", "block_read_seconds_total", "block_write_seconds_total"}
 	rows := sqlmock.NewRows(columns).
 		AddRow("postgres", "postgres", 1500, "select 1 from foo", 5, 0.4, 100, 0.1, 0.2)
+	mock.ExpectQuery(sanitizeQuery(pgStatStatementsExtVersionQuery)).WillReturnRows(sqlmock.NewRows([]string{"extversion"}).AddRow("1.7"))
 	mock.ExpectQuery(sanitizeQuery(fmt.Sprintf(pgStatStatementsQuery, fmt.Sprintf(pgStatStatementQuerySelect, 100), "", "", defaultStatementLimit))).WillReturnRows(rows)
 
 	ch := make(chan prometheus.Metric)
@@ -123,6 +126,7 @@ func TestPGStatStatementsCollectorWithStatementAndLimit(t *testing.T) {
 	columns := []string{"user", "datname", "queryid", "LEFT(pg_stat_statements.query, 100) as query", "calls_total", "seconds_total", "rows_total", "block_read_seconds_total", "block_write_seconds_total"}
 	rows := sqlmock.NewRows(columns).
 		AddRow("postgres", "postgres", 1500, "select 1 from foo", 5, 0.4, 100, 0.1, 0.2)
+	mock.ExpectQuery(sanitizeQuery(pgStatStatementsExtVersionQuery)).WillReturnRows(sqlmock.NewRows([]string{"extversion"}).AddRow("1.7"))
 	mock.ExpectQuery(sanitizeQuery(fmt.Sprintf(pgStatStatementsQuery, fmt.Sprintf(pgStatStatementQuerySelect, 100), "", "", "10"))).WillReturnRows(rows)
 
 	ch := make(chan prometheus.Metric)
@@ -162,11 +166,12 @@ func TestPGStatStatementsCollectorNull(t *testing.T) {
 	}
 	defer db.Close()
 
-	inst := &instance{db: db, version: semver.MustParse("13.3.7")}
+	inst := &instance{db: db}
 
 	columns := []string{"user", "datname", "queryid", "calls_total", "seconds_total", "rows_total", "block_read_seconds_total", "block_write_seconds_total"}
 	rows := sqlmock.NewRows(columns).
 		AddRow(nil, nil, nil, nil, nil, nil, nil, nil)
+	mock.ExpectQuery(sanitizeQuery(pgStatStatementsExtVersionQuery)).WillReturnRows(sqlmock.NewRows([]string{"extversion"}).AddRow("1.8"))
 	mock.ExpectQuery(sanitizeQuery(fmt.Sprintf(pgStatStatementsQuery_PG13, "", false, "", "", defaultStatementLimit))).WillReturnRows(rows)
 
 	ch := make(chan prometheus.Metric)
@@ -210,6 +215,7 @@ func TestPGStatStatementsCollectorNullWithStatement(t *testing.T) {
 	columns := []string{"user", "datname", "queryid", "LEFT(pg_stat_statements.query, 200) as query", "calls_total", "seconds_total", "rows_total", "block_read_seconds_total", "block_write_seconds_total"}
 	rows := sqlmock.NewRows(columns).
 		AddRow(nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	mock.ExpectQuery(sanitizeQuery(pgStatStatementsExtVersionQuery)).WillReturnRows(sqlmock.NewRows([]string{"extversion"}).AddRow("1.8"))
 	mock.ExpectQuery(sanitizeQuery(fmt.Sprintf(pgStatStatementsQuery_PG13, fmt.Sprintf(pgStatStatementQuerySelect, 200), true, "", "", defaultStatementLimit))).WillReturnRows(rows)
 
 	ch := make(chan prometheus.Metric)
@@ -254,6 +260,7 @@ func TestPGStatStatementsCollectorNullWithStatementAndLimit(t *testing.T) {
 	columns := []string{"user", "datname", "queryid", "LEFT(pg_stat_statements.query, 200) as query", "calls_total", "seconds_total", "rows_total", "block_read_seconds_total", "block_write_seconds_total"}
 	rows := sqlmock.NewRows(columns).
 		AddRow(nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	mock.ExpectQuery(sanitizeQuery(pgStatStatementsExtVersionQuery)).WillReturnRows(sqlmock.NewRows([]string{"extversion"}).AddRow("1.8"))
 	mock.ExpectQuery(sanitizeQuery(fmt.Sprintf(pgStatStatementsQuery_PG13, fmt.Sprintf(pgStatStatementQuerySelect, 200), true, "", "", "10"))).WillReturnRows(rows)
 
 	ch := make(chan prometheus.Metric)
@@ -293,11 +300,12 @@ func TestPGStatStatementsCollector_PG13(t *testing.T) {
 	}
 	defer db.Close()
 
-	inst := &instance{db: db, version: semver.MustParse("13.3.7")}
+	inst := &instance{db: db}
 
 	columns := []string{"user", "datname", "queryid", "calls_total", "seconds_total", "rows_total", "block_read_seconds_total", "block_write_seconds_total"}
 	rows := sqlmock.NewRows(columns).
 		AddRow("postgres", "postgres", 1500, 5, 0.4, 100, 0.1, 0.2)
+	mock.ExpectQuery(sanitizeQuery(pgStatStatementsExtVersionQuery)).WillReturnRows(sqlmock.NewRows([]string{"extversion"}).AddRow("1.10"))
 	mock.ExpectQuery(sanitizeQuery(fmt.Sprintf(pgStatStatementsQuery_PG13, "", false, "", "", defaultStatementLimit))).WillReturnRows(rows)
 
 	ch := make(chan prometheus.Metric)
@@ -341,6 +349,7 @@ func TestPGStatStatementsCollector_PG13_WithStatement(t *testing.T) {
 	columns := []string{"user", "datname", "queryid", "LEFT(pg_stat_statements.query, 300) as query", "calls_total", "seconds_total", "rows_total", "block_read_seconds_total", "block_write_seconds_total"}
 	rows := sqlmock.NewRows(columns).
 		AddRow("postgres", "postgres", 1500, "select 1 from foo", 5, 0.4, 100, 0.1, 0.2)
+	mock.ExpectQuery(sanitizeQuery(pgStatStatementsExtVersionQuery)).WillReturnRows(sqlmock.NewRows([]string{"extversion"}).AddRow("1.8"))
 	mock.ExpectQuery(sanitizeQuery(fmt.Sprintf(pgStatStatementsQuery_PG13, fmt.Sprintf(pgStatStatementQuerySelect, 300), true, "", "", defaultStatementLimit))).WillReturnRows(rows)
 
 	ch := make(chan prometheus.Metric)
@@ -385,6 +394,7 @@ func TestPGStatStatementsCollector_PG13_WithStatementAndLimit(t *testing.T) {
 	columns := []string{"user", "datname", "queryid", "LEFT(pg_stat_statements.query, 300) as query", "calls_total", "seconds_total", "rows_total", "block_read_seconds_total", "block_write_seconds_total"}
 	rows := sqlmock.NewRows(columns).
 		AddRow("postgres", "postgres", 1500, "select 1 from foo", 5, 0.4, 100, 0.1, 0.2)
+	mock.ExpectQuery(sanitizeQuery(pgStatStatementsExtVersionQuery)).WillReturnRows(sqlmock.NewRows([]string{"extversion"}).AddRow("1.8"))
 	mock.ExpectQuery(sanitizeQuery(fmt.Sprintf(pgStatStatementsQuery_PG13, fmt.Sprintf(pgStatStatementQuerySelect, 300), true, "", "", "10"))).WillReturnRows(rows)
 
 	ch := make(chan prometheus.Metric)
@@ -429,6 +439,7 @@ func TestPGStatStatementsCollector_PG17(t *testing.T) {
 	columns := []string{"user", "datname", "queryid", "calls_total", "seconds_total", "rows_total", "block_read_seconds_total", "block_write_seconds_total"}
 	rows := sqlmock.NewRows(columns).
 		AddRow("postgres", "postgres", 1500, 5, 0.4, 100, 0.1, 0.2)
+	mock.ExpectQuery(sanitizeQuery(pgStatStatementsExtVersionQuery)).WillReturnRows(sqlmock.NewRows([]string{"extversion"}).AddRow("1.11"))
 	mock.ExpectQuery(sanitizeQuery(fmt.Sprintf(pgStatStatementsQuery_PG17, "", false, "", "", defaultStatementLimit))).WillReturnRows(rows)
 
 	ch := make(chan prometheus.Metric)
@@ -472,6 +483,7 @@ func TestPGStatStatementsCollector_PG17_WithStatement(t *testing.T) {
 	columns := []string{"user", "datname", "queryid", "LEFT(pg_stat_statements.query, 300) as query", "calls_total", "seconds_total", "rows_total", "block_read_seconds_total", "block_write_seconds_total"}
 	rows := sqlmock.NewRows(columns).
 		AddRow("postgres", "postgres", 1500, "select 1 from foo", 5, 0.4, 100, 0.1, 0.2)
+	mock.ExpectQuery(sanitizeQuery(pgStatStatementsExtVersionQuery)).WillReturnRows(sqlmock.NewRows([]string{"extversion"}).AddRow("1.11"))
 	mock.ExpectQuery(sanitizeQuery(fmt.Sprintf(pgStatStatementsQuery_PG17, fmt.Sprintf(pgStatStatementQuerySelect, 300), true, "", "", defaultStatementLimit))).WillReturnRows(rows)
 
 	ch := make(chan prometheus.Metric)
@@ -516,6 +528,7 @@ func TestPGStatStatementsCollector_PG17_WithStatementAndLimit(t *testing.T) {
 	columns := []string{"user", "datname", "queryid", "LEFT(pg_stat_statements.query, 300) as query", "calls_total", "seconds_total", "rows_total", "block_read_seconds_total", "block_write_seconds_total"}
 	rows := sqlmock.NewRows(columns).
 		AddRow("postgres", "postgres", 1500, "select 1 from foo", 5, 0.4, 100, 0.1, 0.2)
+	mock.ExpectQuery(sanitizeQuery(pgStatStatementsExtVersionQuery)).WillReturnRows(sqlmock.NewRows([]string{"extversion"}).AddRow("1.11"))
 	mock.ExpectQuery(sanitizeQuery(fmt.Sprintf(pgStatStatementsQuery_PG17, fmt.Sprintf(pgStatStatementQuerySelect, 300), true, "", "", "10"))).WillReturnRows(rows)
 
 	ch := make(chan prometheus.Metric)
@@ -565,6 +578,7 @@ func TestPGStatStatementsCollectorWithExcludedDatabases(t *testing.T) {
 
 	// Expected query should include database exclusion filters
 	expectedFilter := " AND pg_database.datname NOT IN ('rdsadmin', 'cloudsqladmin')"
+	mock.ExpectQuery(sanitizeQuery(pgStatStatementsExtVersionQuery)).WillReturnRows(sqlmock.NewRows([]string{"extversion"}).AddRow("1.7"))
 	mock.ExpectQuery(sanitizeQuery(fmt.Sprintf(pgStatStatementsQuery, "", expectedFilter, "", defaultStatementLimit))).WillReturnRows(rows)
 
 	ch := make(chan prometheus.Metric)
@@ -613,6 +627,7 @@ func TestPGStatStatementsCollectorWithExcludedDatabasesSQLEscaping(t *testing.T)
 		AddRow("postgres", "postgres", 1500, 5, 0.4, 100, 0.1, 0.2)
 
 	expectedFilter := " AND pg_database.datname NOT IN ('test''db')"
+	mock.ExpectQuery(sanitizeQuery(pgStatStatementsExtVersionQuery)).WillReturnRows(sqlmock.NewRows([]string{"extversion"}).AddRow("1.8"))
 	mock.ExpectQuery(sanitizeQuery(fmt.Sprintf(pgStatStatementsQuery_PG13, "", false, expectedFilter, "", defaultStatementLimit))).WillReturnRows(rows)
 
 	ch := make(chan prometheus.Metric)
@@ -660,6 +675,7 @@ func TestPGStatStatementsCollectorWithExcludedUsers(t *testing.T) {
 		AddRow("postgres", "postgres", 1500, 5, 0.4, 100, 0.1, 0.2)
 
 	expectedFilter := " AND pg_get_userbyid(userid) NOT IN ('monitoring', 'readonly')"
+	mock.ExpectQuery(sanitizeQuery(pgStatStatementsExtVersionQuery)).WillReturnRows(sqlmock.NewRows([]string{"extversion"}).AddRow("1.7"))
 	mock.ExpectQuery(sanitizeQuery(fmt.Sprintf(pgStatStatementsQuery, "", "", expectedFilter, defaultStatementLimit))).WillReturnRows(rows)
 
 	ch := make(chan prometheus.Metric)
@@ -708,6 +724,7 @@ func TestPGStatStatementsCollectorWithExcludedUsersSQLEscaping(t *testing.T) {
 		AddRow("postgres", "postgres", 1500, 5, 0.4, 100, 0.1, 0.2)
 
 	expectedFilter := " AND pg_get_userbyid(userid) NOT IN ('test''user')"
+	mock.ExpectQuery(sanitizeQuery(pgStatStatementsExtVersionQuery)).WillReturnRows(sqlmock.NewRows([]string{"extversion"}).AddRow("1.8"))
 	mock.ExpectQuery(sanitizeQuery(fmt.Sprintf(pgStatStatementsQuery_PG13, "", false, "", expectedFilter, defaultStatementLimit))).WillReturnRows(rows)
 
 	ch := make(chan prometheus.Metric)
@@ -758,6 +775,7 @@ func TestPGStatStatementsCollectorWithExcludedDatabasesAndUsers(t *testing.T) {
 
 	expectedDbFilter := " AND pg_database.datname NOT IN ('rdsadmin', 'cloudsqladmin')"
 	expectedUserFilter := " AND pg_get_userbyid(userid) NOT IN ('monitoring', 'readonly')"
+	mock.ExpectQuery(sanitizeQuery(pgStatStatementsExtVersionQuery)).WillReturnRows(sqlmock.NewRows([]string{"extversion"}).AddRow("1.11"))
 	mock.ExpectQuery(sanitizeQuery(fmt.Sprintf(pgStatStatementsQuery_PG17, "", false, expectedDbFilter, expectedUserFilter, defaultStatementLimit))).WillReturnRows(rows)
 
 	ch := make(chan prometheus.Metric)
@@ -786,5 +804,102 @@ func TestPGStatStatementsCollectorWithExcludedDatabasesAndUsers(t *testing.T) {
 	})
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("there were unfulfilled exceptions: %s", err)
+	}
+}
+
+func TestPGStateStatementsCollectorSharedBlkTime(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("Error opening a stub db connection: %s", err)
+	}
+	defer db.Close()
+
+	inst := &instance{db: db}
+
+	columns := []string{"user", "datname", "queryid", "calls_total", "seconds_total", "rows_total", "block_read_seconds_total", "block_write_seconds_total"}
+	rows := sqlmock.NewRows(columns).
+		AddRow("postgres", "postgres", 1500, 5, 0.4, 100, 0.1, 0.2)
+	mock.ExpectQuery(sanitizeQuery(pgStatStatementsExtVersionQuery)).WillReturnRows(sqlmock.NewRows([]string{"extversion"}).AddRow("1.11"))
+	mock.ExpectQuery(sanitizeQuery(fmt.Sprintf(pgStatStatementsQuery_PG17, "", false, "", "", defaultStatementLimit))).WillReturnRows(rows)
+
+	ch := make(chan prometheus.Metric)
+	go func() {
+		defer close(ch)
+		c := PGStatStatementsCollector{}
+
+		if err := c.Update(context.Background(), inst, ch); err != nil {
+			t.Errorf("Error calling PGStatStatementsCollector.Update: %s", err)
+		}
+	}()
+
+	expected := []MetricResult{
+		{labels: labelMap{"user": "postgres", "datname": "postgres", "queryid": "1500"}, metricType: dto.MetricType_COUNTER, value: 5},
+		{labels: labelMap{"user": "postgres", "datname": "postgres", "queryid": "1500"}, metricType: dto.MetricType_COUNTER, value: 0.4},
+		{labels: labelMap{"user": "postgres", "datname": "postgres", "queryid": "1500"}, metricType: dto.MetricType_COUNTER, value: 100},
+		{labels: labelMap{"user": "postgres", "datname": "postgres", "queryid": "1500"}, metricType: dto.MetricType_COUNTER, value: 0.1},
+		{labels: labelMap{"user": "postgres", "datname": "postgres", "queryid": "1500"}, metricType: dto.MetricType_COUNTER, value: 0.2},
+	}
+
+	convey.Convey("Metrics comparison", t, func() {
+		for _, expect := range expected {
+			m := readMetric(<-ch)
+			convey.So(expect, convey.ShouldResemble, m)
+		}
+	})
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("there were unfulfilled exceptions: %s", err)
+	}
+}
+
+func TestPGStateStatementsCollectorExtVersionError(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		expect  func(mock sqlmock.Sqlmock)
+		wantErr string
+	}{
+		{
+			name: "query fails",
+			expect: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery(sanitizeQuery(pgStatStatementsExtVersionQuery)).WillReturnError(errors.New("connection reset"))
+			},
+			wantErr: "error querying pg_stat_statements extension version: connection reset",
+		},
+		{
+			name: "extension not installed",
+			expect: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery(sanitizeQuery(pgStatStatementsExtVersionQuery)).WillReturnRows(sqlmock.NewRows([]string{"extversion"}))
+			},
+			wantErr: "pg_stat_statements extension is not installed",
+		},
+		{
+			name: "unparsable version",
+			expect: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery(sanitizeQuery(pgStatStatementsExtVersionQuery)).WillReturnRows(sqlmock.NewRows([]string{"extversion"}).AddRow("devel"))
+			},
+			wantErr: `error parsing pg_stat_statements extension version devel: Invalid character(s) found in major number "0devel"`,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			db, mock, err := sqlmock.New()
+			if err != nil {
+				t.Fatalf("Error opening a stub db connection: %s", err)
+			}
+			defer db.Close()
+
+			tt.expect(mock)
+
+			ch := make(chan prometheus.Metric, 1)
+			c := PGStatStatementsCollector{}
+			err = c.Update(context.Background(), &instance{db: db}, ch)
+			if err == nil || err.Error() != tt.wantErr {
+				t.Errorf("got error %v, want %s", err, tt.wantErr)
+			}
+			if len(ch) != 0 {
+				t.Errorf("got %d metrics, want none", len(ch))
+			}
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Errorf("there were unfulfilled exceptions: %s", err)
+			}
+		})
 	}
 }
