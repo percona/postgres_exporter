@@ -16,6 +16,8 @@ package collector
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"fmt"
 
 	"github.com/blang/semver/v4"
 	"github.com/go-kit/log"
@@ -71,6 +73,8 @@ var (
 		prometheus.Labels{},
 	)
 
+	pgStatStatementsExtVersionQuery = `SELECT extversion FROM pg_extension WHERE extname = 'pg_stat_statements'`
+
 	pgStatStatementsQuery = `SELECT
 		pg_get_userbyid(userid) as user,
 		pg_database.datname,
@@ -112,15 +116,56 @@ var (
 		)
 	ORDER BY seconds_total DESC
 	LIMIT 100;`
+
+	pgStatStatementsSharedBlkTimeQuery = `SELECT
+		pg_get_userbyid(userid) as user,
+		pg_database.datname,
+		pg_stat_statements.queryid,
+		pg_stat_statements.calls as calls_total,
+		pg_stat_statements.total_exec_time / 1000.0 as seconds_total,
+		pg_stat_statements.rows as rows_total,
+		pg_stat_statements.shared_blk_read_time / 1000.0 as block_read_seconds_total,
+		pg_stat_statements.shared_blk_write_time / 1000.0 as block_write_seconds_total
+		FROM pg_stat_statements
+	JOIN pg_database
+		ON pg_database.oid = pg_stat_statements.dbid
+	WHERE
+		total_exec_time > (
+		SELECT percentile_cont(0.1)
+			WITHIN GROUP (ORDER BY total_exec_time)
+			FROM pg_stat_statements
+		)
+	ORDER BY seconds_total DESC
+	LIMIT 100;`
 )
 
 func (PGStatStatementsCollector) Update(ctx context.Context, instance *instance, ch chan<- prometheus.Metric) error {
-	query := pgStatStatementsQuery
-	if instance.version.GE(semver.MustParse("13.0.0")) {
-		query = pgStatStatementsNewQuery
+	db := instance.getDB()
+
+	var extVersion string
+	err := db.QueryRowContext(ctx, pgStatStatementsExtVersionQuery).Scan(&extVersion)
+	if errors.Is(err, sql.ErrNoRows) {
+		return errors.New("pg_stat_statements extension is not installed")
+	}
+	if err != nil {
+		return fmt.Errorf("error querying pg_stat_statements extension version: %w", err)
+	}
+	version, err := semver.ParseTolerant(extVersion)
+	if err != nil {
+		return fmt.Errorf("error parsing pg_stat_statements extension version %s: %w", extVersion, err)
 	}
 
-	db := instance.getDB()
+	// The columns follow the extension version, which stays behind the server after a major upgrade until ALTER EXTENSION UPDATE.
+	var query string
+	switch {
+	case version.GE(semver.MustParse("1.11.0")):
+		query = pgStatStatementsSharedBlkTimeQuery
+	case version.GE(semver.MustParse("1.8.0")):
+		query = pgStatStatementsNewQuery
+	default:
+		query = pgStatStatementsQuery
+	}
+
 	rows, err := db.QueryContext(ctx, query)
 
 	if err != nil {
