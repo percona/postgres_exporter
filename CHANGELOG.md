@@ -8,6 +8,8 @@
 * [ENHANCEMENT] Update CI tested PostgreSQL versions to include PostgreSQL 18
 * [BUGFIX] Read the block I/O time columns that `pg_stat_statements` 1.11 renamed in the `stat_statements` collector, choosing its query by extension version instead of server version
 * [BUGFIX] Report every state and application in the `process_idle` collector, and do not fail it when no server process is idle
+* [BUGFIX] Export the `stat_wal_receiver` metrics of a replica whose replication slot is not a repmgr slot or that has no slot; only `pg_stat_wal_receiver_upstream_node` needs a repmgr slot
+* [BUGFIX] Fix swapped values of `pg_stat_wal_receiver_flushed_lsn` and `pg_stat_wal_receiver_receive_start_tli`
 
 ## 0.15.0 / 2023-10-27
 
